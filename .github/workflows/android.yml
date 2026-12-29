@@ -37,11 +37,14 @@ jobs:
           cp overrides/SimpleTextWatcher.kt source/HOVAR_Android/app/src/main/java/com/hovar/subtitle/SimpleTextWatcher.kt
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("source/HOVAR_Android/app/src/main/java/com/hovar/subtitle/MainActivity.kt")
+          nl = chr(10)
+          base = Path("source/HOVAR_Android")
+          p = base / "app/src/main/java/com/hovar/subtitle/MainActivity.kt"
           s = p.read_text()
-          s = s.replace('        buildUi()\\n        refreshModelState()', '        showSplash()')
-          splash = """
-          private fun showSplash() {
+
+          # One-time animated launch screen.
+          s = s.replace("        buildUi()" + nl + "        refreshModelState()", "        showSplash()", 1)
+          splash = """    private fun showSplash() {
               val splash = android.widget.FrameLayout(this).apply {
                   background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(43, 28, 91), Color.rgb(22, 42, 86), Color.rgb(18, 18, 31)))
               }
@@ -65,20 +68,94 @@ jobs:
           }
 
           """
-          marker = '    private fun buildUi() {'
+          marker = "    private fun buildUi() {"
           if marker not in s:
               raise SystemExit("Splash insertion point missing")
           s = s.replace(marker, splash + marker, 1)
-          s = s.replace('content.addView(chooseButton, margin(matchWrap(), 0, 0, 0, 10))', '''val mediaActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                  mediaActionRow.addView(chooseButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(0, 0, dp(5), 0) })''')
-          s = s.replace('content.addView(importSrtButton, margin(matchWrap(), 0, 0, 0, 8))', '''mediaActionRow.addView(importSrtButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(5), 0, 0, 0) })
-                  content.addView(mediaActionRow, margin(matchWrap(), 0, 0, 0, 10))''')
-          s = s.replace('        val selectModelButton = makeButton("انتخاب مدل نصب‌شده"', '        val modelActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }\\n        val selectModelButton = makeButton("مدل‌های من"')
-          s = s.replace('content.addView(selectModelButton, margin(matchWrap(), 0, 0, 0, 8))', 'modelActionRow.addView(selectModelButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(0, 0, dp(5), 0) })')
-          s = s.replace('val manualDownloadButton = makeButton("دانلود دستی مدل فارسی"', 'val manualDownloadButton = makeButton("دانلود مدل"')
-          s = s.replace('content.addView(manualDownloadButton, margin(matchWrap(), 0, 0, 0, 10))', 'modelActionRow.addView(manualDownloadButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(5), 0, 0, 0) })\\n        content.addView(modelActionRow, margin(matchWrap(), 0, 0, 0, 10))')
-          start = s.index('    private fun showInstalledModels() {')
-          end = s.index('    private fun findModelDirectory', start)
+
+          # Compact two-column action tiles.
+          s = s.replace(
+              "content.addView(chooseButton, margin(matchWrap(), 0, 0, 0, 10))",
+              "val mediaActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }" + nl +
+              "        mediaActionRow.addView(chooseButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(0, 0, dp(5), 0) })"
+          )
+          s = s.replace(
+              "content.addView(importSrtButton, margin(matchWrap(), 0, 0, 0, 8))",
+              "mediaActionRow.addView(importSrtButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(5), 0, 0, 0) })" + nl +
+              "        content.addView(mediaActionRow, margin(matchWrap(), 0, 0, 0, 10))"
+          )
+          s = s.replace(
+              '        val selectModelButton = makeButton("انتخاب مدل نصب‌شده"',
+              '        val modelActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }' + nl +
+              '        val selectModelButton = makeButton("مدل‌های من"'
+          )
+          s = s.replace(
+              "content.addView(selectModelButton, margin(matchWrap(), 0, 0, 0, 8))",
+              "modelActionRow.addView(selectModelButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(0, 0, dp(5), 0) })"
+          )
+          s = s.replace('val manualDownloadButton = makeButton("دانلود دستی مدل فارسی"',
+                        'val manualDownloadButton = makeButton("دانلود مدل"')
+          s = s.replace(
+              "content.addView(manualDownloadButton, margin(matchWrap(), 0, 0, 0, 10))",
+              "modelActionRow.addView(manualDownloadButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(5), 0, 0, 0) })" + nl +
+              "        content.addView(modelActionRow, margin(matchWrap(), 0, 0, 0, 10))"
+          )
+
+          # Preserve word-level timings from Vosk for the editor.
+          s = s.replace('    private var videoUri: Uri? = null',
+                        '    private var videoUri: Uri? = null' + nl + '    private var lastWordData: String = ""')
+          s = s.replace(
+              "                val words = decodeAndRecognize(uri, recognizer)",
+              "                val words = decodeAndRecognize(uri, recognizer)" + nl +
+              '                val wordData = org.json.JSONArray().apply { words.forEach { put(org.json.JSONObject().put("start", it.start).put("end", it.end)) } }.toString()'
+          )
+          s = s.replace("                    editor.setText(srt)",
+                        "                    lastWordData = wordData" + nl + "                    editor.setText(srt)")
+          s = s.replace("                        editor.setText(it.readText())",
+                        "                        editor.setText(it.readText())" + nl + '                        lastWordData = ""')
+
+          old_download = """        manualDownloadButton.setOnClickListener {
+                      ensureModel {
+                          status.text = "مدل پیش‌فرض آماده است"
+                          startButton.isEnabled = videoUri != null
+                      }
+                  }"""
+          new_download = """        manualDownloadButton.setOnClickListener {
+                      ModelLibrary(this, worker) {
+                          refreshModelState()
+                          startButton.isEnabled = videoUri != null
+                      }.show()
+                  }"""
+          if old_download not in s:
+              raise SystemExit("Manual model button patch point missing")
+          s = s.replace(old_download, new_download, 1)
+
+          # Row-based editor entry point.
+          button = '        exportButton = makeButton("ذخیره فایل SRT", intArrayOf(Color.rgb(104, 71, 232), Color.rgb(56, 123, 239)))'
+          addition = """        val rowEditorButton = makeButton("ویرایش ردیفی زیرنویس", intArrayOf(Color.rgb(72, 63, 135), Color.rgb(57, 103, 176)))
+                  rowEditorButton.setOnClickListener {
+                      startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)
+                  }
+                  content.addView(rowEditorButton, margin(matchWrap(), 0, 8, 0, 8))
+
+                  exportButton = makeButton("ذخیره فایل SRT", intArrayOf(Color.rgb(104, 71, 232), Color.rgb(56, 123, 239)))"""
+          if button not in s:
+              raise SystemExit("SRT editor button patch point missing")
+          s = s.replace(button, addition, 1)
+          result_marker = "            importModelFolder -> {"
+          result_case = """            1006 -> {
+                          editor.setText(data.getStringExtra("srt").orEmpty())
+                          exportButton.isEnabled = editor.text.isNotBlank()
+                          status.text = "ویرایش زیرنویس ثبت شد"
+                      }
+                      importModelFolder -> {"""
+          if result_marker not in s:
+              raise SystemExit("Editor result patch point missing")
+          s = s.replace(result_marker, result_case, 1)
+
+          # Installed model activation and deletion.
+          start = s.index("    private fun showInstalledModels() {")
+          end = s.index("    private fun findModelDirectory", start)
           model_manager = """    private fun showInstalledModels() {
               val root = File(filesDir, "models")
               val dirs = mutableListOf<File>()
@@ -117,54 +194,13 @@ jobs:
           """
           s = s[:start] + model_manager + s[end:]
           p.write_text(s)
-          manifest = Path("source/HOVAR_Android/app/src/main/AndroidManifest.xml")
-          s = s.replace('    private var videoUri: Uri? = null', '    private var videoUri: Uri? = null\n    private var lastWordData: String = ""')
-          s = s.replace('                val words = decodeAndRecognize(uri, recognizer)', '                val words = decodeAndRecognize(uri, recognizer)\n                val wordData = org.json.JSONArray().apply { words.forEach { put(org.json.JSONObject().put("start", it.start).put("end", it.end)) } }.toString()')
-          s = s.replace('                    editor.setText(srt)', '                    lastWordData = wordData\n                    editor.setText(srt)')
-          s = s.replace('startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)', 'startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)')
-          s = s.replace('                        editor.setText(it.readText())', '                        editor.setText(it.readText())\n                        lastWordData = ""')
-          old = '''        manualDownloadButton.setOnClickListener {
-                      ensureModel {
-                          status.text = "مدل پیش‌فرض آماده است"
-                          startButton.isEnabled = videoUri != null
-                      }
-                  }'''
-          new = '''        manualDownloadButton.setOnClickListener {
-                      ModelLibrary(this, worker) {
-                          refreshModelState()
-                          startButton.isEnabled = videoUri != null
-                      }.show()
-                  }'''
-          if old not in s:
-              raise SystemExit("Could not locate manual model download action for safe replacement")
-          p.write_text(s.replace(old, new))
-          button = '''        exportButton = makeButton("ذخیره فایل SRT", intArrayOf(Color.rgb(104, 71, 232), Color.rgb(56, 123, 239)))'''
-          addition = '''        val rowEditorButton = makeButton("ویرایش ردیفی زیرنویس", intArrayOf(Color.rgb(72, 63, 135), Color.rgb(57, 103, 176)))
-                  rowEditorButton.setOnClickListener {
-                      startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)
-                  }
-                  content.addView(rowEditorButton, margin(matchWrap(), 0, 8, 0, 8))
 
-                  exportButton = makeButton("ذخیره فایل SRT", intArrayOf(Color.rgb(104, 71, 232), Color.rgb(56, 123, 239)))'''
-          if button not in s:
-              raise SystemExit("Could not locate SRT export button for editor integration")
-          s = s.replace(button, addition)
-          result_marker = '''            importModelFolder -> {'''
-          result_case = '''            1006 -> {
-                          editor.setText(data.getStringExtra("srt").orEmpty())
-                          exportButton.isEnabled = editor.text.isNotBlank()
-                          status.text = "ویرایش زیرنویس ثبت شد"
-                      }
-                      importModelFolder -> {'''
-          if result_marker not in s:
-              raise SystemExit("Could not locate activity result insertion point")
-          s = s.replace(result_marker, result_case)
-          p.write_text(s)
-          manifest = Path("source/HOVAR_Android/app/src/main/AndroidManifest.xml")
+          manifest = base / "app/src/main/AndroidManifest.xml"
           m = manifest.read_text()
-          m = m.replace('    </application>', '        <activity android:name=".SubtitleEditorActivity" android:exported="false" />\n    </application>')
+          m = m.replace('    </application>', '        <activity android:name=".SubtitleEditorActivity" android:exported="false" />' + nl + '    </application>')
           manifest.write_text(m)
-          gradle = Path("source/HOVAR_Android/app/build.gradle.kts")
+
+          gradle = base / "app/build.gradle.kts"
           g = gradle.read_text().replace('versionCode = 1', 'versionCode = 3').replace('versionName = "1.0"', 'versionName = "1.2"')
           gradle.write_text(g)
           PY
