@@ -24,6 +24,7 @@ class SubtitleEditorActivity : Activity() {
     private lateinit var list: LinearLayout
     private var video: VideoView? = null
     private var autoFollow = true
+    private var followButton: Button? = null
     private var lastActive = -1
     private var groupSpinner: Spinner? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -93,6 +94,7 @@ class SubtitleEditorActivity : Activity() {
             val next = smallButton("بعدی")
             next.setOnClickListener { seekCue(1) }
             val follow = smallButton("دنبال‌کردن: روشن")
+            followButton = follow
             follow.setOnClickListener {
                 autoFollow = !autoFollow
                 follow.text = if (autoFollow) "دنبال‌کردن: روشن" else "دنبال‌کردن: خاموش"
@@ -143,6 +145,13 @@ class SubtitleEditorActivity : Activity() {
         root.addView(add, LinearLayout.LayoutParams(-1, dp(42)))
         val scroll = ScrollView(this)
         listScroll = scroll
+        scroll.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_DOWN) {
+                autoFollow = false
+                followButton?.text = "دنبال‌کردن: خاموش"
+            }
+            false
+        }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
