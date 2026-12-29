@@ -150,7 +150,7 @@ class ModelLibrary(
                 ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
                     var item = zip.nextEntry
                     while (item != null) {
-                        if (cancelled) throw IOException("دانلود توسط کاربر متوقف شد")
+                        if (cancelFlag.value) throw IOException("دانلود توسط کاربر متوقف شد")
                         val relative = item.name.replace('\\\\', '/').substringAfter('/', item.name).trimStart('/')
                         if (relative.isNotBlank()) {
                             val output = File(destination, relative).canonicalFile
