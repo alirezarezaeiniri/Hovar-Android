@@ -215,7 +215,19 @@ class SubtitleEditorActivity : Activity() {
             time.setOnFocusChangeListener { _, hasFocus ->
                 if (!hasFocus) {
                     val parts = time.text.toString().split("-->")
-                    if (parts.size == 2) { cues[index].start = parts[0].trim(); cues[index].end = parts[1].trim() }
+                    if (parts.size == 2) {
+                        cues[index].start = parts[0].trim()
+                        cues[index].end = parts[1].trim()
+                        if (wordTimes.isNotEmpty()) {
+                            val firstWord = cues.take(index).sumOf { it.text.trim().split(Regex("\\s+")).count { token -> token.isNotBlank() } }
+                            val count = cues[index].text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                            if (count > 0 && firstWord + count <= wordTimes.size) {
+                                wordTimes[firstWord] = wordTimes[firstWord].copy(start = toMillis(cues[index].start) / 1000.0)
+                                val last = firstWord + count - 1
+                                wordTimes[last] = wordTimes[last].copy(end = toMillis(cues[index].end) / 1000.0)
+                            }
+                        }
+                    }
                 }
             }
             text.addTextChangedListener(SimpleTextWatcher { cues[index].text = it })
