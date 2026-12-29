@@ -39,6 +39,85 @@ jobs:
           from pathlib import Path
           p = Path("source/HOVAR_Android/app/src/main/java/com/hovar/subtitle/MainActivity.kt")
           s = p.read_text()
+          s = s.replace('        buildUi()\\n        refreshModelState()', '        showSplash()')
+          splash = """
+          private fun showSplash() {
+              val splash = android.widget.FrameLayout(this).apply {
+                  background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(43, 28, 91), Color.rgb(22, 42, 86), Color.rgb(18, 18, 31)))
+              }
+              val logo = TextView(this).apply {
+                  text = "HOVAR"
+                  textSize = 42f
+                  letterSpacing = .16f
+                  gravity = Gravity.CENTER
+                  setTextColor(Color.WHITE)
+                  typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                  alpha = 0f
+              }
+              splash.addView(logo, android.widget.FrameLayout.LayoutParams(-1, -1))
+              setContentView(splash)
+              logo.animate().alpha(1f).setDuration(500).withEndAction {
+                  android.os.Handler(mainLooper).postDelayed({
+                      buildUi()
+                      refreshModelState()
+                  }, 450)
+              }.start()
+          }
+
+          """
+          marker = '    private fun buildUi() {'
+          if marker not in s:
+              raise SystemExit("Splash insertion point missing")
+          s = s.replace(marker, splash + marker, 1)
+          s = s.replace('content.addView(chooseButton, margin(matchWrap(), 0, 0, 0, 10))', '''val mediaActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                  mediaActionRow.addView(chooseButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(0, 0, dp(5), 0) })''')
+          s = s.replace('content.addView(importSrtButton, margin(matchWrap(), 0, 0, 0, 8))', '''mediaActionRow.addView(importSrtButton, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(5), 0, 0, 0) })
+                  content.addView(mediaActionRow, margin(matchWrap(), 0, 0, 0, 10))''')
+          s = s.replace('        val selectModelButton = makeButton("انتخاب مدل نصب‌شده"', '        val modelActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }\\n        val selectModelButton = makeButton("مدل‌های من"')
+          s = s.replace('content.addView(selectModelButton, margin(matchWrap(), 0, 0, 0, 8))', 'modelActionRow.addView(selectModelButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(0, 0, dp(5), 0) })')
+          s = s.replace('val manualDownloadButton = makeButton("دانلود دستی مدل فارسی"', 'val manualDownloadButton = makeButton("دانلود مدل"')
+          s = s.replace('content.addView(manualDownloadButton, margin(matchWrap(), 0, 0, 0, 10))', 'modelActionRow.addView(manualDownloadButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(5), 0, 0, 0) })\\n        content.addView(modelActionRow, margin(matchWrap(), 0, 0, 0, 10))')
+          start = s.index('    private fun showInstalledModels() {')
+          end = s.index('    private fun findModelDirectory', start)
+          model_manager = """    private fun showInstalledModels() {
+              val root = File(filesDir, "models")
+              val dirs = mutableListOf<File>()
+              if (root.exists()) root.walkTopDown().filter {
+                  it.isDirectory && File(it, "am").exists() && File(it, "conf").exists()
+              }.forEach { dirs.add(it) }
+              if (modelDir.exists() && File(modelDir, "am").exists() && File(modelDir, "conf").exists()) dirs.add(modelDir)
+              val unique = dirs.distinctBy { it.absolutePath }
+              if (unique.isEmpty()) { toast("هنوز مدلی نصب نشده است"); return }
+              val current = activeModelDirectory().absolutePath
+              var selectedIndex = unique.indexOfFirst { it.absolutePath == current }.coerceAtLeast(0)
+              val labels = unique.map { (if (it.absolutePath == current) "✓ " else "") + it.name }.toTypedArray()
+              android.app.AlertDialog.Builder(this)
+                  .setTitle("مدل‌های نصب‌شده")
+                  .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
+                  .setPositiveButton("فعال‌سازی") { _, _ ->
+                      getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("model_path", unique[selectedIndex].absolutePath).apply()
+                      refreshModelState()
+                      toast("مدل فعال تغییر کرد")
+                  }
+                  .setNeutralButton("حذف مدل") { _, _ ->
+                      val target = unique[selectedIndex]
+                      val wasActive = target.absolutePath == activeModelDirectory().absolutePath
+                      target.deleteRecursively()
+                      if (wasActive) {
+                          val next = unique.filter { it != target }.firstOrNull { it.exists() && File(it, "am").exists() }
+                          getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("model_path", next?.absolutePath).apply()
+                      }
+                      refreshModelState()
+                      toast("مدل حذف شد")
+                  }
+                  .setNegativeButton("بستن", null)
+                  .show()
+          }
+
+          """
+          s = s[:start] + model_manager + s[end:]
+          p.write_text(s)
+          manifest = Path("source/HOVAR_Android/app/src/main/AndroidManifest.xml")
           s = s.replace('    private var videoUri: Uri? = null', '    private var videoUri: Uri? = null\n    private var lastWordData: String = ""')
           s = s.replace('                val words = decodeAndRecognize(uri, recognizer)', '                val words = decodeAndRecognize(uri, recognizer)\n                val wordData = org.json.JSONArray().apply { words.forEach { put(org.json.JSONObject().put("start", it.start).put("end", it.end)) } }.toString()')
           s = s.replace('                    editor.setText(srt)', '                    lastWordData = wordData\n                    editor.setText(srt)')
@@ -86,7 +165,7 @@ jobs:
           m = m.replace('    </application>', '        <activity android:name=".SubtitleEditorActivity" android:exported="false" />\n    </application>')
           manifest.write_text(m)
           gradle = Path("source/HOVAR_Android/app/build.gradle.kts")
-          g = gradle.read_text().replace('versionCode = 1', 'versionCode = 2').replace('versionName = "1.0"', 'versionName = "1.1"')
+          g = gradle.read_text().replace('versionCode = 1', 'versionCode = 3').replace('versionName = "1.0"', 'versionName = "1.2"')
           gradle.write_text(g)
           PY
 
