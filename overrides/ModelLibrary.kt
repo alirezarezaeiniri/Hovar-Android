@@ -151,7 +151,7 @@ class ModelLibrary(
                     var item = zip.nextEntry
                     while (item != null) {
                         if (cancelFlag.value) throw IOException("دانلود توسط کاربر متوقف شد")
-                        val relative = item.name.replace('\\\\', '/').substringAfter('/', item.name).trimStart('/')
+                        val relative = item.name.replace('\\', '/').substringAfter('/', item.name).trimStart('/')
                         if (relative.isNotBlank()) {
                             val output = File(destination, relative).canonicalFile
                             if (!output.path.startsWith(destination.canonicalPath + File.separator)) {
