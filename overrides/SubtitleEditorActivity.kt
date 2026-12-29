@@ -157,7 +157,7 @@ class SubtitleEditorActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val save = smallButton("ثبت تغییرات")
         save.setOnClickListener {
-            setResult(Activity.RESULT_OK, Intent().putExtra("srt", serialize()))
+            setResult(Activity.RESULT_OK, Intent().putExtra("srt", serialize()).putExtra("word_data", serializeWordTimes()))
             finish()
         }
         root.addView(save, LinearLayout.LayoutParams(-1, dp(48)))
@@ -295,6 +295,12 @@ class SubtitleEditorActivity : Activity() {
                 wordTimes.add(WordTime(item.getDouble("start"), item.getDouble("end")))
             }
         } catch (_: Exception) { wordTimes.clear() }
+    }
+
+    private fun serializeWordTimes(): String {
+        val array = JSONArray()
+        wordTimes.forEach { array.put(org.json.JSONObject().put("start", it.start).put("end", it.end)) }
+        return array.toString()
     }
 
     private fun serialize(): String = cues.mapIndexed { index, cue ->
