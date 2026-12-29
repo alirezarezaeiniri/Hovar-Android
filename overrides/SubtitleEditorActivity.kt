@@ -23,6 +23,8 @@ class SubtitleEditorActivity : Activity() {
     private val cards = mutableListOf<View>()
     private lateinit var list: LinearLayout
     private var video: VideoView? = null
+    private var mediaPlayer: android.media.MediaPlayer? = null
+    private var playbackSpeed = 1.0f
     private var autoFollow = true
     private var followButton: Button? = null
     private var lastActive = -1
@@ -82,7 +84,7 @@ class SubtitleEditorActivity : Activity() {
                 val controller = MediaController(this)
                 controller.setAnchorView(player)
                 player.setMediaController(controller)
-                player.setOnPreparedListener { mp -> mp.isLooping = false }
+                player.setOnPreparedListener { mp -> mediaPlayer = mp; mp.isLooping = false; mp.playbackParams = mp.playbackParams.setSpeed(playbackSpeed) }
             }
             root.addView(video, LinearLayout.LayoutParams(-1, dp(205)))
             val controls = LinearLayout(this).apply {
@@ -99,9 +101,22 @@ class SubtitleEditorActivity : Activity() {
                 autoFollow = !autoFollow
                 follow.text = if (autoFollow) "دنبال‌کردن: روشن" else "دنبال‌کردن: خاموش"
             }
+            val speed = Spinner(this).apply {
+                adapter = ArrayAdapter(this@SubtitleEditorActivity, android.R.layout.simple_spinner_dropdown_item,
+                    listOf("0.75x", "1x", "1.25x", "1.5x", "2x"))
+                setSelection(1)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        playbackSpeed = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)[position]
+                        mediaPlayer?.let { mp -> mp.playbackParams = mp.playbackParams.setSpeed(playbackSpeed) }
+                    }
+                }
+            }
             controls.addView(previous, LinearLayout.LayoutParams(0, dp(40), 1f))
             controls.addView(next, LinearLayout.LayoutParams(0, dp(40), 1f))
             controls.addView(follow, LinearLayout.LayoutParams(0, dp(40), 1f))
+            controls.addView(speed, LinearLayout.LayoutParams(0, dp(40), 1f))
             root.addView(controls)
         }
 
