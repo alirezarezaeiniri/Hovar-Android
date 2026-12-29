@@ -78,7 +78,7 @@ class ModelLibrary(
             .show()
     }
 
-    private fun download(entry: Entry) {
+    private fun download(entry: Entry, resume: Boolean = false) {
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 8)
@@ -97,14 +97,20 @@ class ModelLibrary(
         val dialog = AlertDialog.Builder(activity)
             .setTitle("دریافت مدل ${entry.version}")
             .setView(panel)
-            .setNegativeButton("توقف", null)
+            .setNegativeButton("مکث", null)
+            .setPositiveButton("لغو دانلود", null)
             .setCancelable(false)
             .create()
+        val pauseFlag = VolatileFlag(false)
         val cancelFlag = VolatileFlag(false)
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                pauseFlag.value = true
+                message.text = "در حال مکث و نگهداری فایل دریافت‌شده..."
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 cancelFlag.value = true
-                message.text = "در حال توقف دانلود..."
+                message.text = "در حال لغو دانلود..."
             }
         }
         dialog.show()
@@ -113,23 +119,33 @@ class ModelLibrary(
             val zipFile = File(activity.cacheDir, "${entry.id}.zip.part")
             val destination = File(activity.filesDir, "models/${entry.id}")
             try {
-                zipFile.delete()
+                if (!resume) zipFile.delete()
+                var existing = if (resume) zipFile.length() else 0L
                 val connection = (URL(entry.url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
                     readTimeout = 60000
                     instanceFollowRedirects = true
+                    if (existing > 0) setRequestProperty("Range", "bytes=${existing}-")
                 }
                 connection.connect()
-                if (connection.responseCode !in 200..299) {
-                    throw IOException("پاسخ سرور نامعتبر بود: ${connection.responseCode}")
+                val response = connection.responseCode
+                if (response != 200 && response != 206) {
+                    throw IOException("پاسخ سرور نامعتبر بود: $response")
                 }
-                val total = connection.contentLengthLong
+                val append = existing > 0 && response == 206
+                if (!append) {
+                    existing = 0L
+                    zipFile.delete()
+                }
+                val bodyLength = connection.contentLengthLong
+                val total = if (append && bodyLength > 0) bodyLength + existing else bodyLength
                 connection.inputStream.use { input ->
-                    FileOutputStream(zipFile).use { output ->
+                    FileOutputStream(zipFile, append).use { output ->
                         val buffer = ByteArray(64 * 1024)
-                        var received = 0L
+                        var received = existing
                         while (true) {
-                            if (cancelFlag.value) throw IOException("دانلود توسط کاربر متوقف شد")
+                            if (cancelFlag.value) throw IOException("لغو توسط کاربر")
+                            if (pauseFlag.value) throw IOException("مکث توسط کاربر")
                             val count = input.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
@@ -150,7 +166,8 @@ class ModelLibrary(
                 ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
                     var item = zip.nextEntry
                     while (item != null) {
-                        if (cancelFlag.value) throw IOException("دانلود توسط کاربر متوقف شد")
+                        if (cancelFlag.value) throw IOException("لغو توسط کاربر")
+                        if (pauseFlag.value) throw IOException("مکث توسط کاربر")
                         val relative = item.name.replace('\\', '/').substringAfter('/', item.name).trimStart('/')
                         if (relative.isNotBlank()) {
                             val output = File(destination, relative).canonicalFile
@@ -178,15 +195,26 @@ class ModelLibrary(
                     onInstalled(modelRoot)
                 }
             } catch (error: Exception) {
-                zipFile.delete()
                 destination.deleteRecursively()
+                val paused = pauseFlag.value && !cancelFlag.value
+                if (cancelFlag.value) zipFile.delete()
                 activity.runOnUiThread {
                     dialog.dismiss()
-                    Toast.makeText(
-                        activity,
-                        error.message ?: "دریافت یا نصب مدل ناموفق بود",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    if (paused) {
+                        AlertDialog.Builder(activity)
+                            .setTitle("دانلود متوقف شد")
+                            .setMessage("فایل دریافت‌شده نگهداری شده است. می‌توانی دانلود را از همان نقطه ادامه بدهی.")
+                            .setPositiveButton("ادامه دانلود") { _, _ -> download(entry, true) }
+                            .setNegativeButton("لغو و حذف فایل") { _, _ -> zipFile.delete() }
+                            .show()
+                    } else {
+                        zipFile.delete()
+                        Toast.makeText(
+                            activity,
+                            error.message ?: "دریافت یا نصب مدل ناموفق بود",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
