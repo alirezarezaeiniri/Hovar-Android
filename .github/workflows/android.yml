@@ -41,6 +41,18 @@ jobs:
           base = Path("source/HOVAR_Android")
           p = base / "app/src/main/java/com/hovar/subtitle/MainActivity.kt"
           s = p.read_text()
+          old_active = """    private fun activeModelDirectory(): File {
+              val saved = getSharedPreferences("hovar", MODE_PRIVATE).getString("model_path", null)
+              return saved?.let { File(it) }?.takeIf { it.exists() } ?: modelDir
+          }"""
+          new_active = """    private fun activeModelDirectory(): File {
+              val prefs = getSharedPreferences("hovar", MODE_PRIVATE)
+              val projectPath = videoUri?.toString()?.let { prefs.getString("project_model:$it", null) }
+              val saved = projectPath ?: prefs.getString("model_path", null)
+              return saved?.let { File(it) }?.takeIf { it.exists() } ?: modelDir
+          }"""
+          if old_active in s:
+              s = s.replace(old_active, new_active, 1)
 
           # One-time animated launch screen.
           s = s.replace("        buildUi()" + nl + "        refreshModelState()", "        showSplash()", 1)
@@ -121,7 +133,9 @@ jobs:
                       }
                   }"""
           new_download = """        manualDownloadButton.setOnClickListener {
-                      ModelLibrary(this, worker) {
+                      ModelLibrary(this, worker) { modelRoot ->
+                          val prefs = getSharedPreferences("hovar", MODE_PRIVATE)
+                          videoUri?.toString()?.let { key -> prefs.edit().putString("project_model:$key", modelRoot.absolutePath).apply() }
                           refreshModelState()
                           startButton.isEnabled = videoUri != null
                       }.show()
@@ -173,7 +187,9 @@ jobs:
                   .setTitle("مدل‌های نصب‌شده")
                   .setSingleChoiceItems(labels, selectedIndex) { _, which -> selectedIndex = which }
                   .setPositiveButton("فعال‌سازی") { _, _ ->
-                      getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("model_path", unique[selectedIndex].absolutePath).apply()
+                      val prefs = getSharedPreferences("hovar", MODE_PRIVATE)
+                      prefs.edit().putString("model_path", unique[selectedIndex].absolutePath).apply()
+                      videoUri?.toString()?.let { key -> prefs.edit().putString("project_model:$key", unique[selectedIndex].absolutePath).apply() }
                       refreshModelState()
                       toast("مدل فعال تغییر کرد")
                   }
