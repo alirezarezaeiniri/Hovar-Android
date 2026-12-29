@@ -48,7 +48,7 @@ jobs:
               val saved = projectPath ?: prefs.getString("model_path", null)
               return saved?.let { File(it) }?.takeIf { it.exists() } ?: modelDir
           }"""
-          s, count = re.subn(r'    private fun activeModelDirectory\\(\\): File \\{.*?^    \\}', active_model, s, count=1, flags=re.S | re.M)
+          s, count = re.subn(r'    private fun activeModelDirectory.*?^    }', active_model, s, count=1, flags=re.S | re.M)
           if count != 1:
               raise SystemExit("Could not patch project-specific active model lookup")
 
