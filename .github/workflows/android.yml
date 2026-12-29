@@ -42,7 +42,7 @@ jobs:
           s = s.replace('    private var videoUri: Uri? = null', '    private var videoUri: Uri? = null\\n    private var lastWordData: String = ""')
           s = s.replace('                val words = decodeAndRecognize(uri, recognizer)', '                val words = decodeAndRecognize(uri, recognizer)\\n                val wordData = org.json.JSONArray().apply { words.forEach { put(org.json.JSONObject().put("start", it.start).put("end", it.end)) } }.toString()')
           s = s.replace('                    editor.setText(srt)', '                    lastWordData = wordData\\n                    editor.setText(srt)')
-          s = s.replace('startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()), 1006)', 'startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)')
+          s = s.replace('startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)', 'startActivityForResult(Intent(this, SubtitleEditorActivity::class.java).putExtra("srt", editor.text.toString()).putExtra("word_data", lastWordData).putExtra("video_uri", videoUri?.toString()), 1006)')
           s = s.replace('                        editor.setText(it.readText())', '                        editor.setText(it.readText())\\n                        lastWordData = ""')
           old = '''        manualDownloadButton.setOnClickListener {
                       ensureModel {
