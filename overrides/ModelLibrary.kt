@@ -161,6 +161,11 @@ class ModelLibrary(
                         }
                     }
                 }
+                activity.runOnUiThread {
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    message.text = "دانلود کامل شد؛ در حال اعتبارسنجی و نصب مدل..."
+                }
                 if (destination.exists()) destination.deleteRecursively()
                 destination.mkdirs()
                 ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
