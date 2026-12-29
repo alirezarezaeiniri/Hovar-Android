@@ -113,6 +113,8 @@ jobs:
               "        content.addView(modelActionRow, margin(matchWrap(), 0, 0, 0, 10))"
           )
 
+          s = s.replace('startButton.isEnabled = modelDir.exists() && File(modelDir, "am").exists()', 'startButton.isEnabled = File(activeModelDirectory(), "am").exists() && File(activeModelDirectory(), "conf").exists()')
+
           # Preserve word-level timings from Vosk for the editor.
           s = s.replace('    private var videoUri: Uri? = null',
                         '    private var videoUri: Uri? = null' + nl + '    private var lastWordData: String = ""')
