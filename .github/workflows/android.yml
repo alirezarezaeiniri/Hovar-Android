@@ -112,6 +112,9 @@ jobs:
           )
 
           s = s.replace('startButton.isEnabled = modelDir.exists() && File(modelDir, "am").exists()', 'startButton.isEnabled = File(activeModelDirectory(), "am").exists() && File(activeModelDirectory(), "conf").exists()')
+          old_import_model = 'getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("model_path", actual.absolutePath).apply()'
+          new_import_model = 'getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("model_path", actual.absolutePath).apply()' + nl + '                        videoUri?.toString()?.let { key -> getSharedPreferences("hovar", MODE_PRIVATE).edit().putString("project_model:$key", actual.absolutePath).apply() }'
+          s = s.replace(old_import_model, new_import_model)
 
           # Preserve word-level timings from Vosk for the editor.
           s = s.replace('    private var videoUri: Uri? = null',
