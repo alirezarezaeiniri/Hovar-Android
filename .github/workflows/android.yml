@@ -145,6 +145,7 @@ jobs:
           result_marker = "            importModelFolder -> {"
           result_case = """            1006 -> {
                           editor.setText(data.getStringExtra("srt").orEmpty())
+                          lastWordData = data.getStringExtra("word_data").orEmpty()
                           exportButton.isEnabled = editor.text.isNotBlank()
                           status.text = "ویرایش زیرنویس ثبت شد"
                       }
