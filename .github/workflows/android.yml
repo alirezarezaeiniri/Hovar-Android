@@ -41,18 +41,16 @@ jobs:
           base = Path("source/HOVAR_Android")
           p = base / "app/src/main/java/com/hovar/subtitle/MainActivity.kt"
           s = p.read_text()
-          old_active = """    private fun activeModelDirectory(): File {
-              val saved = getSharedPreferences("hovar", MODE_PRIVATE).getString("model_path", null)
-              return saved?.let { File(it) }?.takeIf { it.exists() } ?: modelDir
-          }"""
-          new_active = """    private fun activeModelDirectory(): File {
+          import re
+          active_model = """    private fun activeModelDirectory(): File {
               val prefs = getSharedPreferences("hovar", MODE_PRIVATE)
               val projectPath = videoUri?.toString()?.let { prefs.getString("project_model:$it", null) }
               val saved = projectPath ?: prefs.getString("model_path", null)
               return saved?.let { File(it) }?.takeIf { it.exists() } ?: modelDir
           }"""
-          if old_active in s:
-              s = s.replace(old_active, new_active, 1)
+          s, count = re.subn(r'    private fun activeModelDirectory\\(\\): File \\{.*?^    \\}', active_model, s, count=1, flags=re.S | re.M)
+          if count != 1:
+              raise SystemExit("Could not patch project-specific active model lookup")
 
           # One-time animated launch screen.
           s = s.replace("        buildUi()" + nl + "        refreshModelState()", "        showSplash()", 1)
